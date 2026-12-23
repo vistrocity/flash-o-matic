@@ -44,7 +44,7 @@ h1 { margin: 0; font-size: clamp(2.4rem, 6.4vw, 4.2rem); line-height: 1.05; lett
 .stats { display: flex; flex-wrap: wrap; gap: .6rem; list-style: none; margin: 0 0 1rem; padding: 0; }
 .stats li { padding: .5rem .9rem; border: 1px solid #ffffff26; border-radius: 14px; background: #ffffff12; font-size: .78rem; color: #c7d2fe; }
 .stats strong { display: block; font-size: 1.25rem; line-height: 1.2; color: #fff; }
-.small { font-size: .78rem; color: #c7d2fecc; margin: 0; }
+.fine { font-size: .78rem; color: #c7d2fecc; margin: 0; }
 
 /* Banner illustration */
 .art { width: 100%; max-width: 28rem; justify-self: center; }
