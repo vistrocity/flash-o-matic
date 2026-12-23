@@ -48,12 +48,25 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("https://downloads.openwrt.org/**", downloads);
+  // The router list answers "busy" for the first `busy` requests.
+  let busy = 1;
+  await page.route("https://downloads.openwrt.org/**", (route) =>
+    route.request().url().endsWith(".overview.json") && busy-- > 0 ? json(route, {}, 503) : downloads(route));
   await page.route("https://sysupgrade.openwrt.org/**", (route) =>
     route.request().method() === "OPTIONS" ? json(route, {})
       : json(route, { request_hash: "h1", bin_dir: "h1", images: [{ name: "built.bin", type: "sysupgrade" }] }));
 
   await page.goto(home);
+  // One busy reply is retried without the visitor doing anything.
+  await page.waitForSelector("#device-search:not([disabled])");
+  assert.equal(await page.isVisible("#error"), false);
+  // A server that stays busy gets a reassuring message and a refresh button.
+  busy = 4;
+  await page.reload();
+  await page.waitForSelector('#error button:has-text("Refresh now")', { timeout: 20000 });
+  assert.match(await page.textContent("#error"), /Don't worry, just refresh/);
+  await page.click("#error button");
+  await page.waitForSelector("#device-search:not([disabled])");
   await page.fill("#device-search", "demo");
   await page.click("#device-results button");
   await page.waitForSelector("#device-info p");

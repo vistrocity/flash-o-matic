@@ -199,3 +199,6 @@ export function reportUrl(setupLink) {
   const body = `**What happened?**\n\n\n**What did you expect?**\n\n\n**Setup link** (your router and package choices)\n${setupLink}\n`;
   return `${ISSUES_URL}?${new URLSearchParams({ body })}`;
 }
+
+/** Statuses that mean "overloaded, try later" rather than "something is wrong". */
+export const isBusyStatus = (status) => [429, 500, 502, 503, 504, 529].includes(status);

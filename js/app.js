@@ -93,16 +93,50 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+const RETRY_DELAYS = [1500, 3000, 6000];
+
+/** Fetch JSON, quietly trying again while the server is busy or unreachable. */
 async function getJSON(url) {
-  const res = await fetch(url, { cache: "no-cache" });
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
-  return res.json();
+  for (let attempt = 0; ; attempt++) {
+    let res = null;
+    try {
+      res = await fetch(url, { cache: "no-cache" });
+      if (res.ok) {
+        const data = await res.json();
+        if (attempt) showError("");
+        return data;
+      }
+    } catch { /* dropped connection or half-sent reply */ }
+    const busy = !res || res.ok || L.isBusyStatus(res.status);
+    if (!busy || attempt === RETRY_DELAYS.length) {
+      throw Object.assign(new Error(`${url} answered ${res?.status ?? "nothing"}`), { busy });
+    }
+    showNotice("The OpenWrt server is busy. Trying again, please wait…");
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt]));
+  }
 }
 
 function showError(message) {
   const box = $("#error");
+  box.className = "";
   box.textContent = message;
   box.hidden = !message;
+}
+
+/** A reassuring message, for trouble that is not the visitor's doing. */
+function showNotice(...content) {
+  const box = $("#error");
+  box.className = "warn";
+  box.replaceChildren(...content);
+  box.hidden = false;
+}
+
+function showLoadError(what, err) {
+  if (!err.busy) return showError(`${what} ${err.message}`);
+  showNotice(
+    el("strong", {}, "Don't worry, just refresh the page. "),
+    "The OpenWrt server is busy right now. Nothing is wrong with your router or your choices. If it happens again, wait a minute first. ",
+    el("button", { type: "button", onclick: () => location.reload() }, "Refresh now"));
 }
 
 const describe = (name) =>
@@ -451,7 +485,7 @@ async function selectDevice(device) {
     showDevice();
     selectionChanged();
   } catch (err) {
-    if (ticket === loadTicket) showError(`Could not load the router details. ${err.message}`);
+    if (ticket === loadTicket) showLoadError("Could not load the router details.", err);
   }
 }
 
@@ -616,8 +650,12 @@ async function followBuild(ticket, res) {
       showStatus(statusLine("The server no longer has this build. Press Build to start it again."));
       setNote("");
       break;
-    } else if (hash && (res.status >= 500 && !data?.stderr) && ++errors < 5) {
+    } else if (hash && L.isBusyStatus(res.status) && !data?.stderr && ++errors < 5) {
       // A passing server hiccup: ask again.
+    } else if (L.isBusyStatus(res.status) && !data?.stderr) {
+      showStatus(el("p", { className: "warn" }, `Don't worry, the OpenWrt build server is just busy. ${hash ? "Refresh the page to check on your build." : "Wait a minute, then press Build again."}`));
+      setNote("Server busy");
+      break;
     } else {
       store.remove("job");
       showStatus(
@@ -637,9 +675,9 @@ async function followBuild(ticket, res) {
   renderBar();
 }
 
-function connectionLost(ticket, err) {
+function connectionLost(ticket) {
   if (ticket !== buildTicket) return;
-  showStatus(statusLine(`Could not reach the build server. Press Build to try again. ${err.message}`));
+  showStatus(el("p", { className: "warn" }, "Don't worry, the build server did not answer. It is probably busy. Refresh the page, or press Build to try again."));
   $("#build").disabled = false;
   setNote("");
 }
@@ -680,7 +718,7 @@ async function build(skipCheck) {
     });
     await followBuild(ticket, res);
   } catch (err) {
-    connectionLost(ticket, err);
+    connectionLost(ticket);
   }
 }
 
@@ -695,7 +733,7 @@ async function resumeBuild() {
     const res = await fetch(`${ASU_URL}/api/v1/build/${encodeURIComponent(job.hash)}`, { cache: "no-cache" });
     await followBuild(ticket, res);
   } catch (err) {
-    connectionLost(ticket, err);
+    connectionLost(ticket);
   }
 }
 
@@ -771,7 +809,7 @@ async function init() {
   });
   $("#version").addEventListener("change", (e) => {
     showError("");
-    loadVersion(e.target.value).catch((err) => showError(err.message));
+    loadVersion(e.target.value).catch((err) => showLoadError("Could not load that version.", err));
   });
 
   renderPresets();
@@ -798,7 +836,7 @@ async function init() {
     if (saved.id && saved.target) state.device = { id: saved.id, target: saved.target, title: saved.name };
     await loadVersion(version);
   } catch (err) {
-    showError(`Could not reach the OpenWrt download server, so routers cannot be listed. Check your connection and reload. ${err.message}`);
+    showLoadError("Could not load the router list.", err);
   }
 }
 

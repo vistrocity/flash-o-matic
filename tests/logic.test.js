@@ -141,3 +141,8 @@ test("chosen name survives a link, and reports carry the setup", () => {
   const url = new URL(L.reportUrl("https://x/?add=curl"));
   assert.ok(url.searchParams.get("body").includes("https://x/?add=curl"));
 });
+
+test("busy statuses are told apart from real failures", () => {
+  assert.ok(L.isBusyStatus(503) && L.isBusyStatus(529));
+  assert.ok(!L.isBusyStatus(404) && !L.isBusyStatus(422));
+});
