@@ -424,6 +424,7 @@ async function loadVersion(version) {
   const overview = await getJSON(`${DOWNLOADS_URL}/releases/${version}/.overview.json`);
   if (ticket !== loadTicket) return;
   state.devices = L.flattenDevices(overview);
+  $("#stat-devices").textContent = state.devices.length.toLocaleString("en");
   $("#device-search").disabled = false;
   if (wanted) {
     const match = state.devices.find((d) => d.id === wanted.id && d.target === wanted.target);
@@ -724,6 +725,11 @@ async function init() {
   $("#pkg-search").addEventListener("input", renderSearch);
   $("#build").addEventListener("click", () => build(false));
   $("#share").addEventListener("click", share);
+  // The banner button opens the quiz as well as scrolling to it.
+  $("#hero-quiz").addEventListener("click", () => {
+    state.quiz ||= { step: 0, answers: {} };
+    renderQuiz();
+  });
   // Explain jargon in the fixed text too.
   for (const node of document.querySelectorAll("[data-gloss]")) node.replaceChildren(...gloss(node.textContent));
   addEventListener("scroll", () => {
@@ -773,6 +779,7 @@ async function init() {
   // Optional: descriptions for the full package search.
   getJSON("data/titles.json").then((titles) => {
     state.titles = titles;
+    $("#stat-packages").textContent = Object.keys(titles).length.toLocaleString("en");
     renderSearch();
     renderReview();
   }).catch(() => {});

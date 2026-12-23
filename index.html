@@ -19,20 +19,59 @@
 <body>
   <header>
     <div class="hero">
-      <div>
+      <div class="intro">
+        <p class="eyebrow">Unofficial OpenWrt firmware builder</p>
         <h1>Flash-O-Matic</h1>
-        <p class="tagline">Your router, your way. Build OpenWrt firmware with every choice explained.</p>
-        <p><a class="cta" href="#find">Start with your router</a></p>
-        <p class="small">An unofficial community front end. Not affiliated with the OpenWrt project. Firmware is built by OpenWrt's public build server.</p>
+        <p class="tagline">Give your router <em>new tricks</em>. Build custom firmware with every choice explained in plain words.</p>
+        <p class="actions">
+          <a class="cta" href="#find">Start with your router</a>
+          <a class="cta ghost" id="hero-quiz" href="#choose">Help me choose</a>
+        </p>
+        <ul class="stats">
+          <li><strong id="stat-devices">1,000+</strong> device models</li>
+          <li><strong id="stat-packages">4,000+</strong> packages to search</li>
+          <li><strong>Free</strong> and open source</li>
+        </ul>
+        <p class="small">Not affiliated with the OpenWrt project. Firmware is built by OpenWrt's public build server.</p>
       </div>
-      <svg class="art" viewBox="0 0 240 180" aria-hidden="true">
-        <g class="waves" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
-          <path d="M98 52a32 32 0 0 1 44 0"/><path d="M84 36a54 54 0 0 1 72 0"/><path d="M70 20a76 76 0 0 1 100 0"/>
+      <svg class="art" viewBox="0 0 420 370" role="img" aria-label="A router connected to a laptop, phone, TV and USB drive">
+        <g class="links">
+          <path d="M210 196C150 170 110 130 92 98"/>
+          <path d="M210 196C270 170 310 130 328 98"/>
+          <path d="M150 216C110 240 90 270 86 274"/>
+          <path d="M270 216C310 240 330 270 334 274"/>
         </g>
-        <path d="M58 112L42 46M182 112l16-66" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
-        <rect x="30" y="106" width="180" height="52" rx="14" fill="currentColor"/>
-        <g class="leds"><circle cx="58" cy="132" r="6"/><circle cx="80" cy="132" r="6"/><circle cx="102" cy="132" r="6"/></g>
-        <rect x="138" y="127" width="48" height="10" rx="5" class="slot"/>
+        <g class="packets">
+          <path d="M210 196C150 170 110 130 92 98" style="animation-delay:-0.0s"/>
+          <path d="M210 196C270 170 310 130 328 98" style="animation-delay:-0.6s"/>
+          <path d="M150 216C110 240 90 270 86 274" style="animation-delay:-1.2s"/>
+          <path d="M270 216C310 240 330 270 334 274" style="animation-delay:-1.7999999999999998s"/>
+        </g>
+        <g class="waves">
+          <path d="M188 118a32 32 0 0 1 44 0"/><path d="M174 100a52 52 0 0 1 72 0"/><path d="M160 82a72 72 0 0 1 100 0"/>
+        </g>
+        <path class="antenna" d="M166 182L150 118M254 182l16-64"/>
+        <rect class="box" x="132" y="176" width="156" height="56" rx="16"/>
+        <g class="leds"><circle cx="158" cy="204" r="5.5"/><circle cx="178" cy="204" r="5.5"/><circle cx="198" cy="204" r="5.5"/></g>
+        <rect class="slot" x="228" y="199" width="40" height="10" rx="5"/>
+        <g class="nodes">
+          <g transform="translate(70 70)"><g class="node" style="animation-delay:-0s">
+            <circle r="34" class="bubble"/><path class="glyph" d="M-13-11h26v18h-26z M-18 12h36"/>
+            <text y="52">Laptop</text>
+          </g></g>
+          <g transform="translate(350 70)"><g class="node" style="animation-delay:-1.2s">
+            <circle r="34" class="bubble"/><path class="glyph" d="M-9-16h18v32h-18z M-2 11h4"/>
+            <text y="52">Phone</text>
+          </g></g>
+          <g transform="translate(64 300)"><g class="node" style="animation-delay:-2.4s">
+            <circle r="34" class="bubble"/><path class="glyph" d="M-17-12h34v22h-34z M-8 16h16"/>
+            <text y="52">TV</text>
+          </g></g>
+          <g transform="translate(356 300)"><g class="node" style="animation-delay:-3.6s">
+            <circle r="34" class="bubble"/><path class="glyph" d="M-15-10h30v20h-30z M-9 3h.1 M-3 3h.1"/>
+            <text y="52">Drive</text>
+          </g></g>
+        </g>
       </svg>
     </div>
   </header>

@@ -84,6 +84,9 @@ try {
 
   await page.setViewportSize({ width: 360, height: 740 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  // The banner clips overflow, so check its contents separately.
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll(".hero *")]
+    .every((n) => n.closest("svg") || n.getBoundingClientRect().right <= innerWidth)));
   assert.deepEqual(errors, []);
   console.log("Browser test passed");
 } finally {
