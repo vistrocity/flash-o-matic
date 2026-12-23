@@ -13,10 +13,23 @@ const state = {
   added: new Set(),
   removed: new Set(),
   titles: null,
+  // Package names installable on the selected router; null until known.
+  available: null,
+  availableFor: null,
+  situation: "",
+  built: null,
 };
 // Bumped whenever the selection changes, so late responses are ignored.
 let loadTicket = 0;
 let buildTicket = 0;
+
+/** localStorage can be unavailable (private windows, blocked storage). */
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* not saved */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* nothing to do */ } },
+};
+const savedJob = () => L.parseJob(store.get("job"), Date.now());
 
 /** Create an element. Text is always inserted as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -73,13 +86,53 @@ function toggle(name, on) {
 function selectionChanged() {
   buildTicket++;
   $("#result").replaceChildren();
+  state.built = null;
   $("#build").disabled = !state.targetInfo;
   renderPresets();
   renderCatalog();
   renderSearch();
   renderReview();
   history.replaceState(null, "", `?${L.encodeState(state)}`);
+  checkPackages();
+  resumeBuild();
+  renderSaved();
 }
+
+async function fetchAvailable(urls) {
+  const lists = await Promise.all(urls.map(async ({ url, optional }) => {
+    const res = await fetch(url);
+    if (res.status === 404 && optional) return [];
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return Object.keys((await res.json()).packages);
+  }));
+  return new Set(lists.flat());
+}
+
+/** Load the package lists for this router, once, when there is something to check. */
+function checkPackages() {
+  const info = state.targetInfo;
+  if (!info || !state.added.size) return Promise.resolve();
+  if (state.availableFor?.info === info) return state.availableFor.done;
+  state.available = null;
+  const request = { info };
+  state.availableFor = request;
+  request.done = fetchAvailable(L.indexUrls(DOWNLOADS_URL, state.version, state.device, info))
+    .then((set) => {
+      if (state.availableFor !== request) return;
+      state.available = set;
+      renderReview();
+    })
+    .catch(() => {
+      // The build server still checks names, so do not block on this.
+      if (state.availableFor === request) state.availableFor = null;
+    });
+  return request.done;
+}
+
+const missing = () =>
+  state.available && state.availableFor?.info === state.targetInfo
+    ? L.missingPackages(state.added, state.available)
+    : [];
 
 function packageCard(pkg) {
   const checked = isSelected(pkg.id);
@@ -153,7 +206,13 @@ function renderReview() {
   const base = basePackages();
   const final = L.finalPackages(base, state.added, state.removed);
   $("#added").replaceChildren(...(state.added.size
-    ? [...state.added].map((n) => chip(n, "Remove", () => toggle(n, false)))
+    ? [...state.added].map((n) => {
+        const item = chip(n, "Remove", () => toggle(n, false));
+        if (missing().includes(n)) {
+          item.firstChild.append(el("b", { className: "bad" }, ` Not available for this router in ${state.version}.`));
+        }
+        return item;
+      })
     : [el("li", {}, "Nothing extra yet.")]));
   $("#included").replaceChildren(...base.map((n) =>
     final.includes(n)
@@ -225,13 +284,54 @@ function showDevice() {
       el("p", { className: "hint" }, "This is OpenWrt's own release image. None of your choices on this page are in it.")));
 }
 
-function imageList(images, folder) {
+function imageItems(images, folder) {
   const rank = (i) => (i.type.includes("sysupgrade") ? 0 : i.type.includes("factory") ? 1 : 2);
   return el("ul", { className: "images" }, ...[...images].sort((a, b) => rank(a) - rank(b)).map((image) =>
     el("li", {},
       el("a", { className: "button", href: `${folder}/${encodeURIComponent(image.name)}` }, `Download ${image.type}`),
       el("span", {}, L.describeImage(image)),
       image.sha256 ? el("code", { className: "hash" }, `sha256 ${image.sha256}`) : null)));
+}
+
+const STEPS = {
+  openwrt: [
+    "In the router's dashboard, open System, then Backup / Flash Firmware, and download a backup.",
+    "Under \"Flash new firmware image\", upload the sysupgrade file.",
+    "Keeping settings is usually fine for updates within one release. When moving between major releases, read the release notes first.",
+    "Wait a few minutes. Do not cut the power.",
+  ],
+  stock: [
+    "Read your router's OpenWrt wiki page first. Some models need a different method.",
+    "Connect your computer to the router with a network cable.",
+    "Sign in to the maker's settings page, find \"Firmware update\", and upload the factory file.",
+    "Wait a few minutes without cutting the power, then open http://192.168.1.1.",
+    "Sign in as root and set a password straight away.",
+  ],
+};
+
+/** Download buttons, filtered and explained for what the router runs now. */
+function imageList(images, folder) {
+  const { main, other } = L.pickImages(images, state.situation);
+  const steps = STEPS[state.situation];
+  if (!steps) {
+    return el("div", {},
+      el("p", { className: "hint" }, "Answer \"What is your router running now?\" in step 1 to see only the file you need."),
+      imageItems(main, folder));
+  }
+  return el("div", {},
+    main.length
+      ? imageItems(main, folder)
+      : el("p", { className: "warn" }, "This router has no file made for your case. Check its OpenWrt wiki page before using any file below."),
+    main.length ? el("h4", {}, "How to install") : null,
+    main.length ? el("ol", {}, ...steps.map((text) => el("li", {}, text))) : null,
+    other.length ? el("details", {}, el("summary", {}, "Other files (not for your case)"), imageItems(other, folder)) : null);
+}
+
+function showResult() {
+  if (!state.built) return;
+  $("#result").replaceChildren(
+    el("h3", {}, "Your firmware is ready"),
+    imageList(state.built.images, state.built.folder));
 }
 
 const STAGES = {
@@ -247,51 +347,132 @@ const STAGES = {
   building_image: "Building your firmware",
 };
 
-async function build() {
+const showStatus = (...children) => $("#result").replaceChildren(...children);
+const statusLine = (text) => el("p", { className: "status" }, text);
+
+/** Follow one build until it finishes, fails or the selection changes. */
+async function followBuild(ticket, res) {
+  let errors = 0;
+  let hash = savedJob()?.hash;
+  for (;;) {
+    let data = null;
+    try {
+      data = await res.json();
+    } catch { /* an error page instead of JSON */ }
+    if (ticket !== buildTicket) return;
+    if (data && (res.status === 200 || res.status === 202) && data.request_hash) {
+      hash = data.request_hash;
+      const earlier = savedJob();
+      store.set("job", JSON.stringify({
+        hash, key: L.jobKey(state), query: L.encodeState(state),
+        title: state.device.title || state.device.id,
+        time: earlier?.hash === hash ? earlier.time : Date.now(),
+      }));
+    }
+    if (res.status === 200 && data) {
+      state.built = { images: data.images, folder: `${ASU_URL}/store/${data.bin_dir}` };
+      showResult();
+      break;
+    }
+    if (res.status === 202 && data) {
+      errors = 0;
+      const stage = data.imagebuilder_status || data.detail;
+      showStatus(statusLine(`${STAGES[stage] || "Working"}…${data.queue_position ? ` (position ${data.queue_position})` : ""} Building takes a few minutes, but when the server is busy the queue can take 15 minutes or more. You can close this page: come back in this browser to pick up where you left off.`));
+    } else if (res.status === 404) {
+      store.remove("job");
+      showStatus(statusLine("The server no longer has this build. Press Build to start it again."));
+      break;
+    } else if (hash && (res.status >= 500 && !data?.stderr) && ++errors < 5) {
+      // A passing server hiccup: ask again.
+    } else {
+      store.remove("job");
+      showStatus(
+        el("p", { className: "status bad" }, `The build failed: ${data?.detail || res.status}`),
+        el("p", { className: "hint" }, "A common cause is too many packages for your router's storage. Remove large ones and try again."),
+        data?.stderr ? el("details", {}, el("summary", {}, "Technical log"), el("pre", {}, data.stderr)) : "");
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    if (ticket !== buildTicket) return;
+    res = await fetch(`${ASU_URL}/api/v1/build/${encodeURIComponent(hash)}`, { cache: "no-cache" });
+    if (ticket !== buildTicket) return;
+  }
+  renderSaved();
+  $("#build").disabled = false;
+}
+
+function connectionLost(ticket, err) {
+  if (ticket !== buildTicket) return;
+  showStatus(statusLine(`Could not reach the build server. Press Build to try again. ${err.message}`));
+  $("#build").disabled = false;
+}
+
+async function build(skipCheck) {
   const ticket = ++buildTicket;
-  const result = $("#result");
-  const status = (text) => result.replaceChildren(el("p", { className: "status" }, text));
+  state.built = null;
+  $("#build").disabled = true;
+  if (!skipCheck) {
+    showStatus(statusLine("Checking that your packages exist for this router…"));
+    await checkPackages();
+    if (ticket !== buildTicket) return;
+    const names = missing();
+    if (names.length) {
+      showStatus(
+        el("p", { className: "status bad" }, `Not available for this router in ${state.version}: ${names.join(", ")}`),
+        el("button", { type: "button", onclick: () => names.forEach((n) => toggle(n, false)) }, "Remove them"),
+        " ",
+        el("button", { type: "button", onclick: () => build(true) }, "Build anyway"));
+      $("#build").disabled = false;
+      return;
+    }
+  }
   const body = L.buildRequest({
     version: state.version,
     device: state.device,
     targetInfo: state.targetInfo,
     packages: L.finalPackages(basePackages(), state.added, state.removed),
   });
-  $("#build").disabled = true;
-  status("Sending your choices to the OpenWrt build server…");
+  showStatus(statusLine("Sending your choices to the OpenWrt build server…"));
   try {
-    let res = await fetch(`${ASU_URL}/api/v1/build`, {
+    store.remove("job");
+    const res = await fetch(`${ASU_URL}/api/v1/build`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    for (;;) {
-      const data = await res.json();
-      if (ticket !== buildTicket) return;
-      if (res.status === 200) {
-        result.replaceChildren(
-          el("h3", {}, "Your firmware is ready"),
-          imageList(data.images, `${ASU_URL}/store/${data.bin_dir}`));
-        break;
-      }
-      if (res.status !== 202) {
-        result.replaceChildren(
-          el("p", { className: "status bad" }, `The build failed: ${data.detail || res.status}`),
-          el("p", { className: "hint" }, "A common cause is too many packages for your router's storage. Remove large ones and try again."),
-          data.stderr ? el("details", {}, el("summary", {}, "Technical log"), el("pre", {}, data.stderr)) : null);
-        break;
-      }
-      const stage = data.imagebuilder_status || data.detail;
-      status(`${STAGES[stage] || "Working"}…${data.queue_position ? ` (position ${data.queue_position})` : ""} Building takes a few minutes, but when the server is busy the queue can take 15 minutes or more. If you close this page, come back through the same link and press Build again.`);
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      if (ticket !== buildTicket) return;
-      res = await fetch(`${ASU_URL}/api/v1/build/${encodeURIComponent(data.request_hash)}`, { cache: "no-cache" });
-    }
+    await followBuild(ticket, res);
   } catch (err) {
-    if (ticket !== buildTicket) return;
-    status(`Could not reach the build server. ${err.message}`);
+    connectionLost(ticket, err);
   }
-  $("#build").disabled = false;
+}
+
+/** If the current choices have a saved build, show its progress or result. */
+async function resumeBuild() {
+  const job = savedJob();
+  if (!job || !state.targetInfo || job.key !== L.jobKey(state)) return;
+  const ticket = ++buildTicket;
+  $("#build").disabled = true;
+  showStatus(statusLine("Picking up your earlier build…"));
+  try {
+    const res = await fetch(`${ASU_URL}/api/v1/build/${encodeURIComponent(job.hash)}`, { cache: "no-cache" });
+    await followBuild(ticket, res);
+  } catch (err) {
+    connectionLost(ticket, err);
+  }
+}
+
+/** Offer a way back to a saved build for a different selection. */
+function renderSaved() {
+  const job = savedJob();
+  const box = $("#saved");
+  // Wait until the router is loaded, so a matching job is not offered twice.
+  box.hidden = !job || (state.device && !state.targetInfo) || job.key === L.jobKey(state);
+  if (box.hidden) return box.replaceChildren();
+  box.replaceChildren(
+    el("span", {}, `You have an earlier build for ${job.title}. `),
+    el("button", { type: "button", onclick: () => { location.search = job.query; } }, "Go back to it"),
+    " ",
+    el("button", { type: "button", onclick: () => { store.remove("job"); renderSaved(); } }, "Forget it"));
 }
 
 async function init() {
@@ -305,7 +486,17 @@ async function init() {
         d.title, el("small", {}, d.target)))));
   });
   $("#pkg-search").addEventListener("input", renderSearch);
-  $("#build").addEventListener("click", build);
+  $("#build").addEventListener("click", () => build(false));
+  state.situation = store.get("situation") || "";
+  for (const radio of document.querySelectorAll("input[name=situation]")) {
+    radio.checked = radio.value === state.situation;
+    radio.addEventListener("change", () => {
+      state.situation = radio.value;
+      store.set("situation", radio.value);
+      showDevice();
+      showResult();
+    });
+  }
   $("#copy").addEventListener("click", async () => {
     await navigator.clipboard.writeText($("#package-list").value);
     $("#copy").textContent = "Copied";
@@ -318,6 +509,7 @@ async function init() {
   renderPresets();
   renderCatalog();
   renderReview();
+  renderSaved();
 
   // Optional: descriptions for the full package search.
   getJSON("data/titles.json").then((titles) => {

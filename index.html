@@ -17,6 +17,7 @@
   <main>
     <noscript>This page needs JavaScript.</noscript>
     <p id="error" role="alert" hidden></p>
+    <p id="saved" class="warn" hidden></p>
 
     <section>
       <h2>1. Find your router</h2>
@@ -28,6 +29,13 @@
         </label>
       </div>
       <ul id="device-results" class="results"></ul>
+      <fieldset>
+        <legend>What is your router running now?</legend>
+        <label><input type="radio" name="situation" value="stock"> The maker's original software</label>
+        <label><input type="radio" name="situation" value="openwrt"> OpenWrt already</label>
+        <label><input type="radio" name="situation" value=""> I'm not sure</label>
+        <p class="hint">Not sure? Open the router's settings page in your browser. If it mentions OpenWrt or LuCI, choose "OpenWrt already".</p>
+      </fieldset>
       <div id="device-info"></div>
     </section>
 

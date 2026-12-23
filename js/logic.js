@@ -115,3 +115,54 @@ export function decodeState(search) {
     removed: names("remove"),
   };
 }
+
+/** Index files listing every installable package for one router. */
+export function indexUrls(base, version, device, info) {
+  const release = `${base}/releases/${version}`;
+  const kernel = info.linux_kernel;
+  const feed = (name, optional) => ({ url: `${release}/packages/${info.arch_packages}/${name}/index.json`, optional });
+  return [
+    feed("base"), feed("luci"), feed("packages"),
+    feed("routing", true), feed("telephony", true), feed("video", true),
+    { url: `${release}/targets/${device.target}/packages/index.json` },
+    { url: `${release}/targets/${device.target}/kmods/${kernel.version}-${kernel.release}-${kernel.vermagic}/index.json` },
+  ];
+}
+
+/** Added packages that are in none of the indexes. */
+export function missingPackages(added, available) {
+  const names = [...available];
+  // Libraries are indexed with a version suffix, e.g. libfoo -> libfoo2.
+  const has = (n) => available.has(n) ||
+    (n.startsWith("lib") && names.some((a) => a.startsWith(n) && /^[\d.-]+$/.test(a.slice(n.length))));
+  return [...added].filter((n) => !has(n));
+}
+
+/** Identifies one exact build, whatever order the choices were made in. */
+export function jobKey({ version, device, added, removed }) {
+  return [version, device?.target, device?.id, [...added].sort().join(","), [...removed].sort().join(",")].join("|");
+}
+
+// The build server does not keep results forever.
+const JOB_MAX_AGE = 24 * 60 * 60 * 1000;
+
+export function parseJob(text, now) {
+  try {
+    const job = JSON.parse(text);
+    const ok = /^\w+$/.test(job.hash) && typeof job.key === "string" &&
+      typeof job.query === "string" && now - job.time < JOB_MAX_AGE;
+    return ok ? job : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Split images into those that suit what the router runs now, and the rest. */
+export function pickImages(images, situation) {
+  const fits = {
+    openwrt: (i) => i.type.includes("sysupgrade"),
+    stock: (i) => i.type.startsWith("factory"),
+  }[situation];
+  if (!fits) return { main: images, other: [] };
+  return { main: images.filter(fits), other: images.filter((i) => !fits(i)) };
+}

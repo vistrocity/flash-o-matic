@@ -10,6 +10,14 @@ It is a static site with no build step and no backend of its own:
 - Custom images are built by OpenWrt's Attended Sysupgrade server,
   `sysupgrade.openwrt.org`.
 
+## Features
+
+- Checks your added packages against the package lists for your router before
+  queueing a build.
+- Remembers a build in progress in your browser, so you can close the page and
+  come back.
+- Asks what your router runs now, then shows the matching file and install steps.
+
 ## Run locally
 
 ```sh
@@ -47,6 +55,6 @@ npm test
 
 - Descriptions are written for OpenWrt 25.12. Some package names differ in 24.10;
   the build server reports a name it cannot find.
-- The package search does not check availability for your router.
+- The package search lists all packages; availability is checked once you add one.
 - Flashing firmware can permanently break a router. Check your device's OpenWrt
   wiki page first.

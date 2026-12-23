@@ -58,3 +58,34 @@ test("every catalog package exists in the OpenWrt sources", () => {
   const missing = PACKAGES.map((p) => p.id).filter((id) => !titles[id] && !templated.has(id));
   assert.deepEqual(missing, []);
 });
+
+test("index list covers feeds, target and kernel modules", () => {
+  const urls = L.indexUrls("x", "25.12.7", { target: "a/b" }, {
+    arch_packages: "mips", linux_kernel: { version: "6", release: "1", vermagic: "abc" },
+  }).map((u) => u.url);
+  assert.ok(urls.includes("x/releases/25.12.7/packages/mips/luci/index.json"));
+  assert.ok(urls.includes("x/releases/25.12.7/targets/a/b/kmods/6-1-abc/index.json"));
+});
+
+test("missing packages, allowing library version suffixes", () => {
+  const have = new Set(["curl", "libfoo2", "iperf3"]);
+  assert.deepEqual(L.missingPackages(["curl", "libfoo", "iperf", "nope"], have), ["iperf", "nope"]);
+});
+
+test("job key ignores order; old or bad saved jobs are dropped", () => {
+  const sel = (added) => ({ version: "1", device: { target: "t", id: "i" }, added: new Set(added), removed: new Set() });
+  assert.equal(L.jobKey(sel(["a", "b"])), L.jobKey(sel(["b", "a"])));
+  const job = JSON.stringify({ hash: "ab1", key: "k", query: "q", time: 1000 });
+  assert.equal(L.parseJob(job, 2000).hash, "ab1");
+  assert.equal(L.parseJob(job, 1000 + 25 * 3600 * 1000), null);
+  assert.equal(L.parseJob("junk", 0), null);
+  assert.equal(L.parseJob(null, 0), null);
+});
+
+test("images are picked for what the router runs now", () => {
+  const images = [{ type: "sysupgrade" }, { type: "factory" }, { type: "factory-eu" }];
+  assert.equal(L.pickImages(images, "openwrt").main.length, 1);
+  assert.equal(L.pickImages(images, "stock").main.length, 2);
+  assert.equal(L.pickImages(images, "").main.length, 3);
+  assert.equal(L.pickImages([{ type: "combined" }], "stock").main.length, 0);
+});

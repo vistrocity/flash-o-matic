@@ -57,3 +57,5 @@ ul.results button { width: 100%; text-align: left; margin-bottom: 2px; }
 .hash { font-size: .7rem; color: var(--dim); overflow-wrap: anywhere; }
 pre { overflow: auto; max-height: 20rem; font-size: .75rem; }
 .list button { flex-shrink: 0; white-space: nowrap; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; }
+fieldset label { display: inline-block; margin-right: 1.25rem; }
