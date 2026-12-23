@@ -62,3 +62,12 @@ fieldset label { display: inline-block; margin-right: 1.25rem; }
 #checklist label { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
 #checklist input { margin-top: .35rem; }
 #checklist input:checked + span strong { text-decoration: line-through; }
+body { padding-bottom: 5rem; }
+#bar { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: .5rem; align-items: center; justify-content: center; padding: .6rem 1rem; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px #0002; }
+#bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bar button { flex-shrink: 0; padding: .4rem .9rem; }
+progress { width: 100%; accent-color: var(--accent); }
+#quiz { margin-bottom: 1rem; }
+.quiz { border: 1px solid var(--accent); border-radius: 10px; padding: 1rem; }
+.answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+section { scroll-margin-top: 1rem; }

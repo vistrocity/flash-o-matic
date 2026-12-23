@@ -19,7 +19,7 @@
     <p id="error" role="alert" hidden></p>
     <p id="saved" class="warn" hidden></p>
 
-    <section>
+    <section id="find">
       <h2>1. Find your router</h2>
       <p>Look at the label under the router for the model and hardware revision (for example "v2"). The revision matters: the wrong file can leave the router unusable.</p>
       <div class="row">
@@ -42,6 +42,7 @@
     <section>
       <h2>2. Choose what it should do</h2>
       <p>Start with a goal, or open a topic. You can change everything, and you can also add most things later.</p>
+      <div id="quiz"></div>
       <div id="presets"></div>
       <div id="catalog"></div>
       <h3>Looking for something else?</h3>
@@ -49,7 +50,7 @@
       <ul id="pkg-results" class="list"></ul>
     </section>
 
-    <section>
+    <section id="review">
       <h2>3. Review and build</h2>
       <p id="count"></p>
       <h3>Your additions</h3>
@@ -87,5 +88,10 @@
       </ul>
     </section>
   </main>
+  <aside id="bar" aria-label="Your build" hidden>
+    <span id="bar-text" aria-live="polite"></span>
+    <button id="bar-list" type="button">See list</button>
+    <button id="bar-build" type="button" class="primary">Build</button>
+  </aside>
 </body>
 </html>

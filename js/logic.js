@@ -171,3 +171,18 @@ export function pickImages(images, situation) {
 export function wikiUrl(title) {
   return `https://openwrt.org/start?do=search&id=toh&q=${encodeURIComponent(title)}%20%40toh`;
 }
+
+const STAGE_PERCENT = {
+  init: 60, started: 60, container_setup: 63, download_imagebuilder: 68, validate_revision: 72,
+  validate_manifest: 75, unpack_imagebuilder: 80, calculate_packages_hash: 85, building_image: 90,
+};
+
+/** Rough progress: the queue fills the first 60%, building the rest. */
+export function progressPercent(data, firstPosition) {
+  const stage = data.imagebuilder_status || data.detail;
+  if (stage === "queued") {
+    const position = data.queue_position || 0;
+    return firstPosition > 0 ? Math.round(5 + 50 * Math.max(0, 1 - position / firstPosition)) : 5;
+  }
+  return STAGE_PERCENT[stage] || 60;
+}

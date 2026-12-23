@@ -2,8 +2,10 @@ import { ASU_URL, DOWNLOADS_URL } from "./config.js";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "./catalog.js";
 import * as L from "./logic.js";
 import { checklistFor, checklistText } from "./checklist.js";
+import { QUESTIONS, recommend } from "./quiz.js";
 
 const $ = (sel) => document.querySelector(sel);
+const PAGE_TITLE = document.title;
 const byId = new Map(PACKAGES.map((p) => [p.id, p]));
 const state = {
   version: null,
@@ -19,6 +21,10 @@ const state = {
   availableFor: null,
   situation: "",
   built: null,
+  // Short build status for the floating bar.
+  buildNote: "",
+  notify: false,
+  quiz: null,
 };
 // Bumped whenever the selection changes, so late responses are ignored.
 let loadTicket = 0;
@@ -67,6 +73,11 @@ const isSelected = (name) =>
   state.added.has(name) || (basePackages().includes(name) && !state.removed.has(name));
 
 function toggle(name, on) {
+  choose(name, on);
+  selectionChanged();
+}
+
+function choose(name, on) {
   const inBase = basePackages().includes(name);
   if (on) {
     state.removed.delete(name);
@@ -81,13 +92,13 @@ function toggle(name, on) {
     state.added.delete(name);
     if (inBase) state.removed.add(name);
   }
-  selectionChanged();
 }
 
 function selectionChanged() {
   buildTicket++;
   $("#result").replaceChildren();
   state.built = null;
+  setNote("");
   $("#build").disabled = !state.targetInfo;
   renderPresets();
   renderCatalog();
@@ -229,6 +240,79 @@ function renderReview() {
   $("#risk").hidden = state.removed.size === 0;
   $("#package-list").value = state.targetInfo ? final.join(" ") : "";
   renderChecklist();
+  renderBar();
+}
+
+/** The floating summary, shown while the main Build button is off screen. */
+function renderBar() {
+  const bar = $("#bar");
+  const relevant = state.targetInfo || state.added.size;
+  bar.hidden = !relevant || (state.buildVisible && Boolean(state.targetInfo));
+  const n = state.added.size;
+  $("#bar-text").textContent = [
+    state.targetInfo ? routerName() : "No router chosen yet",
+    state.buildNote || `${n} ${n === 1 ? "package" : "packages"} added`,
+  ].join(" · ");
+  $("#bar-build").textContent = !state.targetInfo ? "Choose router" : state.built ? "Get firmware" : "Build";
+  $("#bar-build").disabled = Boolean(state.targetInfo) && !state.built && $("#build").disabled;
+}
+
+function setNote(note) {
+  state.buildNote = note;
+  if (!note) document.title = PAGE_TITLE;
+  renderBar();
+}
+
+const scrollTo = (sel) => $(sel).scrollIntoView({ behavior: "smooth", block: "start" });
+
+function renderQuiz() {
+  const box = $("#quiz");
+  const quiz = state.quiz;
+  if (!quiz) {
+    return box.replaceChildren(el("button", {
+      type: "button", className: "primary",
+      onclick: () => { state.quiz = { step: 0, answers: {} }; renderQuiz(); },
+    }, "Help me choose"), el("span", { className: "hint" }, ` ${QUESTIONS.length} quick questions.`));
+  }
+  const go = (step) => {
+    quiz.step = step;
+    renderQuiz();
+    box.querySelector("h3")?.focus({ preventScroll: true });
+  };
+  const close = () => { state.quiz = null; renderQuiz(); };
+  const question = QUESTIONS[quiz.step];
+  const back = quiz.step > 0 ? el("button", { type: "button", onclick: () => go(quiz.step - 1) }, "Back") : null;
+  const stop = el("button", { type: "button", onclick: close }, "Close");
+  if (question) {
+    return box.replaceChildren(el("div", { className: "quiz" },
+      el("p", { className: "hint" }, `Question ${quiz.step + 1} of ${QUESTIONS.length}`),
+      el("progress", { max: QUESTIONS.length, value: quiz.step }),
+      el("h3", { tabIndex: -1 }, question.ask),
+      el("div", { className: "answers" }, ...question.options.map((option, i) =>
+        el("button", {
+          type: "button",
+          className: quiz.answers[question.id] === i ? "preset on" : "preset",
+          onclick: () => { quiz.answers[question.id] = i; go(quiz.step + 1); },
+        }, option.label))),
+      el("p", {}, back || "", " ", stop)));
+  }
+  const picks = recommend(quiz.answers);
+  box.replaceChildren(el("div", { className: "quiz" },
+    el("h3", { tabIndex: -1 }, picks.length ? "Here is what we suggest" : "The standard setup suits you"),
+    el("ul", { className: "list" }, ...picks.map((pk) =>
+      el("li", {}, el("span", {}, el("strong", {}, byId.get(pk.id).name), ` because it ${pk.reason}.`)))),
+    el("p", {},
+      picks.length ? el("button", {
+        type: "button", className: "primary",
+        onclick: () => {
+          picks.forEach((pk) => choose(pk.id, true));
+          state.quiz = null;
+          renderQuiz();
+          selectionChanged();
+          scrollTo("#review");
+        },
+      }, "Add these") : "",
+      " ", back, " ", stop)));
 }
 
 function ticked() {
@@ -397,9 +481,48 @@ const STAGES = {
 const showStatus = (...children) => $("#result").replaceChildren(...children);
 const statusLine = (text) => el("p", { className: "status" }, text);
 
+/** Progress panel. Updated in place so its button keeps keyboard focus. */
+function showProgress(text, percent) {
+  if (!$("#wait")) {
+    const canNotify = "Notification" in window && Notification.permission !== "denied";
+    showStatus(el("div", { id: "wait" },
+      el("progress", { max: 100 }),
+      el("p", { className: "status" }),
+      el("p", { className: "hint" }, "Building takes a few minutes, but when the server is busy the queue can take 15 minutes or more. You can close this page: come back in this browser to pick up where you left off."),
+      canNotify ? el("button", { type: "button", id: "notify", onclick: askToNotify }, "Notify me when it is ready") : ""));
+    showNotifyState();
+  }
+  $("#wait progress").value = percent;
+  $("#wait .status").textContent = text;
+}
+
+async function askToNotify() {
+  state.notify = (await Notification.requestPermission()) === "granted";
+  showNotifyState();
+}
+
+function showNotifyState() {
+  const button = $("#notify");
+  if (!button || !state.notify) return;
+  button.textContent = "We will notify you. Keep this tab open.";
+  button.disabled = true;
+}
+
+/** Tell someone who has switched away that the wait is over. */
+function announce(message) {
+  setNote(message);
+  document.title = `${message} · Flash-O-Matic`;
+  if (!state.notify || Notification.permission !== "granted") return;
+  try {
+    new Notification("Flash-O-Matic", { body: `${message}: ${routerName()}` });
+  } catch { /* some phones only allow notifications from installed apps */ }
+}
+
 /** Follow one build until it finishes, fails or the selection changes. */
 async function followBuild(ticket, res) {
   let errors = 0;
+  let firstPosition = 0;
+  let waited = false;
   let hash = savedJob()?.hash;
   for (;;) {
     let data = null;
@@ -419,15 +542,23 @@ async function followBuild(ticket, res) {
     if (res.status === 200 && data) {
       state.built = { images: data.images, folder: `${ASU_URL}/store/${data.bin_dir}` };
       showResult();
+      // Only announce a build someone actually had to wait for.
+      if (waited) announce("Firmware ready");
+      else setNote("Firmware ready");
       break;
     }
     if (res.status === 202 && data) {
       errors = 0;
+      waited = true;
+      firstPosition ||= data.queue_position || 0;
       const stage = data.imagebuilder_status || data.detail;
-      showStatus(statusLine(`${STAGES[stage] || "Working"}…${data.queue_position ? ` (position ${data.queue_position})` : ""} Building takes a few minutes, but when the server is busy the queue can take 15 minutes or more. You can close this page: come back in this browser to pick up where you left off.`));
+      const position = data.queue_position ? ` (position ${data.queue_position})` : "";
+      showProgress(`${STAGES[stage] || "Working"}…${position}`, L.progressPercent(data, firstPosition));
+      setNote(data.queue_position ? `In queue, position ${data.queue_position}` : "Building");
     } else if (res.status === 404) {
       store.remove("job");
       showStatus(statusLine("The server no longer has this build. Press Build to start it again."));
+      setNote("");
       break;
     } else if (hash && (res.status >= 500 && !data?.stderr) && ++errors < 5) {
       // A passing server hiccup: ask again.
@@ -437,6 +568,7 @@ async function followBuild(ticket, res) {
         el("p", { className: "status bad" }, `The build failed: ${data?.detail || res.status}`),
         el("p", { className: "hint" }, "A common cause is too many packages for your router's storage. Remove large ones and try again."),
         data?.stderr ? el("details", {}, el("summary", {}, "Technical log"), el("pre", {}, data.stderr)) : "");
+      announce("Build failed");
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -446,12 +578,14 @@ async function followBuild(ticket, res) {
   }
   renderSaved();
   $("#build").disabled = false;
+  renderBar();
 }
 
 function connectionLost(ticket, err) {
   if (ticket !== buildTicket) return;
   showStatus(statusLine(`Could not reach the build server. Press Build to try again. ${err.message}`));
   $("#build").disabled = false;
+  setNote("");
 }
 
 async function build(skipCheck) {
@@ -470,6 +604,7 @@ async function build(skipCheck) {
         " ",
         el("button", { type: "button", onclick: () => build(true) }, "Build anyway"));
       $("#build").disabled = false;
+      setNote("Some packages are not available");
       return;
     }
   }
@@ -534,6 +669,17 @@ async function init() {
   });
   $("#pkg-search").addEventListener("input", renderSearch);
   $("#build").addEventListener("click", () => build(false));
+  $("#bar-list").addEventListener("click", () => scrollTo("#review"));
+  $("#bar-build").addEventListener("click", () => {
+    if (!state.targetInfo) return scrollTo("#find");
+    scrollTo(state.built ? "#result" : "#review");
+    if (!state.built) build(false);
+  });
+  new IntersectionObserver(([entry]) => {
+    state.buildVisible = entry.isIntersecting;
+    renderBar();
+  }).observe($("#build"));
+  renderQuiz();
   $("#save-checklist").addEventListener("click", saveChecklist);
   $("#reset-checklist").addEventListener("click", () => {
     store.remove("ticks");

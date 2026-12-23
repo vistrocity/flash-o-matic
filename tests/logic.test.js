@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "../js/catalog.js";
 import * as L from "../js/logic.js";
+import { QUESTIONS, recommend } from "../js/quiz.js";
 import { STEPS, checklistFor, checklistText } from "../js/checklist.js";
 
 const info = {
@@ -105,4 +106,18 @@ test("checklist refers only to catalog packages, with unique ids", () => {
 
 test("wiki link encodes the router name", () => {
   assert.ok(L.wikiUrl("A & B").includes("q=A%20%26%20B%20%40toh"));
+});
+
+test("quiz recommends each package once and only from the catalog", () => {
+  const picks = recommend({ home: 0, vpn: 0 }).map((p) => p.id);
+  assert.deepEqual(picks, ["luci-proto-wireguard", "luci-app-ddns", "luci-app-pbr"]);
+  assert.deepEqual(recommend({}), []);
+  const known = new Set(PACKAGES.map((p) => p.id));
+  for (const q of QUESTIONS) for (const o of q.options) for (const p of o.picks) assert.ok(known.has(p.id), p.id);
+});
+
+test("progress rises through the queue and the build", () => {
+  const at = (n) => L.progressPercent({ detail: "queued", queue_position: n }, 100);
+  assert.ok(at(100) < at(50) && at(50) < at(1));
+  assert.ok(at(1) < L.progressPercent({ detail: "started", imagebuilder_status: "building_image" }, 100));
 });

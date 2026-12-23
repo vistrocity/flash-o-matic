@@ -21,6 +21,9 @@ It is a static site with no build step and no backend of its own:
 - Links to your router on the OpenWrt wiki, and lists setup steps for what you
   picked (`js/checklist.js`), which you can tick off or save.
 
+- "Help me choose" quiz, a floating build bar, and a progress bar with an optional
+  browser notification while the build is queued (`js/quiz.js`).
+
 ## Run locally
 
 ```sh
