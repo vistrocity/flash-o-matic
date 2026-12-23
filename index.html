@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Flash-O-Matic: build OpenWrt firmware in plain language</title>
   <meta name="description" content="Unofficial, beginner-friendly front end for building custom OpenWrt firmware.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://vistrocity.github.io/flash-o-matic/">
+  <meta property="og:title" content="Flash-O-Matic: build OpenWrt firmware in plain language">
+  <meta property="og:description" content="Pick your router, choose what it should do, and build. Every choice explained.">
+  <meta property="og:image" content="https://vistrocity.github.io/flash-o-matic/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -61,7 +69,7 @@
 
     <section id="choose">
       <h2><span class="num">2</span> Choose what it should do</h2>
-      <p>Start with a goal, or open a topic. You can change everything, and you can also add most things later.</p>
+      <p data-gloss>Start with a goal, or open a topic. You can change everything, and you can also add most things later.</p>
       <div id="quiz"></div>
       <div id="presets"></div>
       <div id="catalog"></div>
@@ -73,6 +81,7 @@
     <section id="review">
       <h2><span class="num">3</span> Review and build</h2>
       <p id="count"></p>
+      <p class="hint" data-gloss>Tap an underlined word anywhere on the page to see what it means, for example firmware, packages or sysupgrade.</p>
       <h3>Your additions</h3>
       <ul id="added" class="list"></ul>
       <details>
@@ -86,6 +95,14 @@
         <button id="copy" type="button">Copy</button>
       </details>
       <p><button id="build" type="button" class="primary" disabled>Build my firmware</button></p>
+      <div class="share">
+        <button id="share" type="button">Share this setup</button>
+        <label><input id="share-router" type="checkbox" checked> Include my router</label>
+        <div id="share-result" hidden>
+          <p id="share-note" class="hint" aria-live="polite"></p>
+          <input id="share-link" type="text" readonly aria-label="Link to this setup">
+        </div>
+      </div>
       <div id="result" aria-live="polite"></div>
     </section>
 
@@ -108,6 +125,7 @@
       </ul>
     </section>
   </main>
+  <div id="tip" popover></div>
   <aside id="bar" aria-label="Your build" hidden>
     <span id="bar-text" aria-live="polite"></span>
     <button id="bar-list" type="button">See list</button>

@@ -1,0 +1,19 @@
+# Catches curated packages that a new OpenWrt release renamed or dropped.
+name: Package check
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Mondays
+  workflow_dispatch:
+  push:
+    paths: [js/catalog.js, tools/check_packages.mjs, .github/workflows/packages.yml]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tools/check_packages.mjs

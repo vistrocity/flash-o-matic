@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "../js/catalog.js";
 import * as L from "../js/logic.js";
+import { definition, splitTerms } from "../js/glossary.js";
 import { QUESTIONS, recommend } from "../js/quiz.js";
 import { STEPS, checklistFor, checklistText } from "../js/checklist.js";
 
@@ -120,4 +121,11 @@ test("progress rises through the queue and the build", () => {
   const at = (n) => L.progressPercent({ detail: "queued", queue_position: n }, 100);
   assert.ok(at(100) < at(50) && at(50) < at(1));
   assert.ok(at(1) < L.progressPercent({ detail: "started", imagebuilder_status: "building_image" }, 100));
+});
+
+test("jargon is marked once, as whole words only", () => {
+  const terms = splitTerms("A VPN, another vpn, DNSSEC and dnsmasq-full.").filter((p) => p.term).map((p) => p.term);
+  assert.deepEqual(terms, ["VPN", "DNSSEC"]);
+  assert.ok(definition("vpn"));
+  assert.equal(splitTerms("plain words").join(""), "plain words");
 });

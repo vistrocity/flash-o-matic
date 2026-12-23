@@ -24,6 +24,9 @@ It is a static site with no build step and no backend of its own:
 - "Help me choose" quiz, a floating build bar, and a progress bar with an optional
   browser notification while the build is queued (`js/quiz.js`).
 
+- Tap underlined jargon for a plain explanation (`js/glossary.js`).
+- Share a setup as a link, with or without your router.
+
 ## Run locally
 
 ```sh
@@ -54,8 +57,14 @@ python3 tools/build_titles.py data/titles.json /tmp/owrt/{openwrt,packages,luci,
 ## Test
 
 ```sh
-npm test
+npm test                # logic and catalog, no dependencies
+node tests/browser.mjs  # the whole page; needs Playwright with Chromium
+node tools/check_packages.mjs  # curated packages against the live release
 ```
+
+GitHub Actions runs the first two on every push, and the package check weekly.
+Checks do not stop GitHub Pages from publishing; watch for failure emails.
+Dashboard menu names in `js/checklist.js` are not checked automatically.
 
 ## Limits
 
@@ -64,3 +73,9 @@ npm test
 - The package search lists all packages; availability is checked once you add one.
 - Flashing firmware can permanently break a router. Check your device's OpenWrt
   wiki page first.
+
+## License
+
+The code is under the [MIT License](LICENSE). The package titles in
+`data/titles.json` are taken from OpenWrt's source repositories and keep their
+own licenses.

@@ -2,6 +2,7 @@ import { ASU_URL, DOWNLOADS_URL } from "./config.js";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "./catalog.js";
 import * as L from "./logic.js";
 import { icon } from "./icons.js";
+import { definition, splitTerms } from "./glossary.js";
 import { checklistFor, checklistText } from "./checklist.js";
 import { QUESTIONS, recommend } from "./quiz.js";
 
@@ -30,6 +31,7 @@ const state = {
 // Bumped whenever the selection changes, so late responses are ignored.
 let loadTicket = 0;
 let buildTicket = 0;
+let tipScrollY = 0;
 
 /** localStorage can be unavailable (private windows, blocked storage). */
 const store = {
@@ -38,6 +40,46 @@ const store = {
   remove(key) { try { localStorage.removeItem(key); } catch { /* nothing to do */ } },
 };
 const savedJob = () => L.parseJob(store.get("job"), Date.now());
+
+/** Text with jargon turned into buttons that explain it. */
+function gloss(text) {
+  return splitTerms(text).map((part) => typeof part === "string" ? part :
+    el("button", { type: "button", className: "term", onclick: (e) => showTip(e, part.term) }, part.term));
+}
+
+function showTip(event, term) {
+  // Keep the click from ticking a surrounding card or checklist item.
+  event.preventDefault();
+  event.stopPropagation();
+  const tip = $("#tip");
+  tip.replaceChildren(el("strong", {}, term), el("span", {}, ` ${definition(term)}`));
+  tip.showPopover?.();
+  tipScrollY = scrollY;
+  const box = event.target.getBoundingClientRect();
+  const left = Math.max(8, Math.min(box.left, innerWidth - tip.offsetWidth - 8));
+  const below = box.bottom + 6;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${below + tip.offsetHeight > innerHeight ? box.top - tip.offsetHeight - 6 : below}px`;
+}
+
+async function share() {
+  const withRouter = $("#share-router").checked;
+  const query = L.encodeState(withRouter ? state : { added: state.added, removed: new Set() });
+  const link = `${location.origin}${location.pathname}?${query}`;
+  $("#share-link").value = link;
+  $("#share-result").hidden = false;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "My Flash-O-Matic router setup", url: link });
+      return;
+    }
+    await navigator.clipboard.writeText(link);
+    $("#share-note").textContent = "Link copied.";
+  } catch {
+    // Sharing was cancelled or the clipboard is blocked: the link is on screen.
+    $("#share-note").textContent = "Copy this link:";
+  }
+}
 
 /** Create an element. Text is always inserted as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -153,8 +195,8 @@ function packageCard(pkg) {
     el("input", { type: "checkbox", checked, onchange: (e) => toggle(pkg.id, e.target.checked) }),
     el("span", { className: "body" },
       el("strong", {}, pkg.name),
-      el("span", {}, pkg.what),
-      el("span", { className: "pick" }, el("b", {}, "Pick it if: "), pkg.pickIf),
+      el("span", {}, ...gloss(pkg.what)),
+      el("span", { className: "pick" }, el("b", {}, "Pick it if: "), ...gloss(pkg.pickIf)),
       el("span", { className: "meta" },
         el("code", {}, pkg.id),
         el("span", { className: `size ${pkg.size}` }, `${pkg.size} size`),
@@ -298,7 +340,7 @@ function renderQuiz() {
     return box.replaceChildren(el("div", { className: "quiz" },
       el("p", { className: "hint" }, `Question ${quiz.step + 1} of ${QUESTIONS.length}`),
       el("progress", { max: QUESTIONS.length, value: quiz.step }),
-      el("h3", { tabIndex: -1 }, question.ask),
+      el("h3", { tabIndex: -1 }, ...gloss(question.ask)),
       el("div", { className: "answers" }, ...question.options.map((option, i) =>
         el("button", {
           type: "button",
@@ -359,7 +401,7 @@ function renderChecklist() {
           count();
         },
       }),
-      el("span", {}, el("strong", {}, step.title), el("small", {}, step.how))))));
+      el("span", {}, el("strong", {}, step.title), el("small", {}, ...gloss(step.how)))))));
   count();
 }
 
@@ -681,6 +723,13 @@ async function init() {
   });
   $("#pkg-search").addEventListener("input", renderSearch);
   $("#build").addEventListener("click", () => build(false));
+  $("#share").addEventListener("click", share);
+  // Explain jargon in the fixed text too.
+  for (const node of document.querySelectorAll("[data-gloss]")) node.replaceChildren(...gloss(node.textContent));
+  addEventListener("scroll", () => {
+    // Ignore the small movement of a scroll that was still settling.
+    if (Math.abs(scrollY - tipScrollY) > 80 && $("#tip").matches(":popover-open")) $("#tip").hidePopover();
+  }, { passive: true });
   $("#bar-list").addEventListener("click", () => scrollTo("#review"));
   $("#bar-build").addEventListener("click", () => {
     if (!state.targetInfo) return scrollTo("#find");
