@@ -30,11 +30,13 @@ export function searchDevices(devices, query, limit = 30) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const squash = (s) => s.toLowerCase().replace(/[\s_-]/g, "");
+  const matches = (text) => {
+    const hay = text.toLowerCase();
+    return words.every((w) => hay.includes(w) || squash(hay).includes(squash(w)));
+  };
   return devices
-    .filter((d) => {
-      const hay = `${d.title} ${d.id} ${d.target}`.toLowerCase();
-      return words.every((w) => hay.includes(w) || squash(hay).includes(squash(w)));
-    })
+    .filter((d) => matches(`${d.title} ${d.id} ${d.target}`))
+    .sort((a, b) => Number(matches(b.title)) - Number(matches(a.title)))
     .slice(0, limit);
 }
 
@@ -97,6 +99,8 @@ export function encodeState({ version, device, added, removed }) {
   if (device) {
     q.set("target", device.target);
     q.set("id", device.id);
+    // One build can be sold under several names; remember the one chosen.
+    if (device.title) q.set("name", device.title);
   }
   if (added.size) q.set("add", [...added].join(","));
   if (removed.size) q.set("remove", [...removed].join(","));
@@ -111,6 +115,7 @@ export function decodeState(search) {
     version: q.get("version"),
     target: q.get("target"),
     id: q.get("id"),
+    name: q.get("name"),
     added: names("add"),
     removed: names("remove"),
   };
@@ -185,4 +190,12 @@ export function progressPercent(data, firstPosition) {
     return firstPosition > 0 ? Math.round(5 + 50 * Math.max(0, 1 - position / firstPosition)) : 5;
   }
   return STAGE_PERCENT[stage] || 60;
+}
+
+export const ISSUES_URL = "https://github.com/vistrocity/flash-o-matic/issues/new";
+
+/** A pre-filled problem report. The visitor reads and submits it on GitHub. */
+export function reportUrl(setupLink) {
+  const body = `**What happened?**\n\n\n**What did you expect?**\n\n\n**Setup link** (your router and package choices)\n${setupLink}\n`;
+  return `${ISSUES_URL}?${new URLSearchParams({ body })}`;
 }

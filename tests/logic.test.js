@@ -129,3 +129,15 @@ test("jargon is marked once, as whole words only", () => {
   assert.ok(definition("vpn"));
   assert.equal(splitTerms("plain words").join(""), "plain words");
 });
+
+test("typed name ranks above an alias that only matches by id", () => {
+  const devices = [{ title: "Belkin RT3200", id: "linksys_e8450", target: "a/b" }, { title: "Linksys E8450", id: "linksys_e8450", target: "a/b" }];
+  assert.equal(L.searchDevices(devices, "linksys e8450")[0].title, "Linksys E8450");
+});
+
+test("chosen name survives a link, and reports carry the setup", () => {
+  const s = L.encodeState({ device: { id: "i", target: "t", title: "Linksys E8450" }, added: new Set(), removed: new Set() });
+  assert.equal(L.decodeState(s).name, "Linksys E8450");
+  const url = new URL(L.reportUrl("https://x/?add=curl"));
+  assert.ok(url.searchParams.get("body").includes("https://x/?add=curl"));
+});

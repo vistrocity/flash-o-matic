@@ -427,7 +427,8 @@ async function loadVersion(version) {
   $("#stat-devices").textContent = state.devices.length.toLocaleString("en");
   $("#device-search").disabled = false;
   if (wanted) {
-    const match = state.devices.find((d) => d.id === wanted.id && d.target === wanted.target);
+    const same = state.devices.filter((d) => d.id === wanted.id && d.target === wanted.target);
+    const match = same.find((d) => d.title === wanted.title) || same[0];
     if (match) await selectDevice(match);
     else showError(`${wanted.title || wanted.id} is not available in ${version}.`);
   }
@@ -725,6 +726,8 @@ async function init() {
   $("#pkg-search").addEventListener("input", renderSearch);
   $("#build").addEventListener("click", () => build(false));
   $("#share").addEventListener("click", share);
+  // Filled in at the moment of clicking, so it matches the current choices.
+  $("#report").addEventListener("click", (e) => { e.currentTarget.href = L.reportUrl(location.href); });
   // The banner button opens the quiz as well as scrolling to it.
   $("#hero-quiz").addEventListener("click", () => {
     state.quiz ||= { step: 0, answers: {} };
@@ -792,7 +795,7 @@ async function init() {
     $("#version").replaceChildren(...versions.map((v) =>
       el("option", { value: v, selected: v === version },
         v === info.stable_version ? `${v} (recommended)` : v)));
-    if (saved.id && saved.target) state.device = { id: saved.id, target: saved.target };
+    if (saved.id && saved.target) state.device = { id: saved.id, target: saved.target, title: saved.name };
     await loadVersion(version);
   } catch (err) {
     showError(`Could not reach the OpenWrt download server, so routers cannot be listed. Check your connection and reload. ${err.message}`);
