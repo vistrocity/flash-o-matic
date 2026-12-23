@@ -1,6 +1,7 @@
 import { ASU_URL, DOWNLOADS_URL } from "./config.js";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "./catalog.js";
 import * as L from "./logic.js";
+import { icon } from "./icons.js";
 import { checklistFor, checklistText } from "./checklist.js";
 import { QUESTIONS, recommend } from "./quiz.js";
 
@@ -168,7 +169,8 @@ function renderCatalog() {
     const count = items.filter((p) => isSelected(p.id)).length;
     return el("details", { "data-id": cat.id, open: open.has(cat.id) },
       el("summary", {},
-        el("span", {}, el("strong", {}, cat.title), el("small", {}, cat.blurb)),
+        el("span", { className: "chip" }, icon(cat.id)),
+        el("span", { className: "label" }, el("strong", {}, cat.title), el("small", {}, cat.blurb)),
         count ? el("span", { className: "badge" }, `${count} selected`) : null),
       el("div", { className: "cards" }, ...items.map(packageCard)));
   }));
@@ -187,7 +189,7 @@ function renderPresets() {
       className: active ? "preset on" : "preset",
       "aria-pressed": String(active),
       onclick: () => preset.packages.forEach((name) => toggle(name, !active)),
-    }, el("strong", {}, preset.title), el("small", {}, preset.blurb));
+    }, el("span", { className: "chip" }, icon(preset.id)), el("strong", {}, preset.title), el("small", {}, preset.blurb));
   }));
 }
 
@@ -241,6 +243,15 @@ function renderReview() {
   $("#package-list").value = state.targetInfo ? final.join(" ") : "";
   renderChecklist();
   renderBar();
+  renderSteps();
+}
+
+/** Tick off the steps in the header tracker. */
+function renderSteps() {
+  const done = { find: Boolean(state.targetInfo), choose: state.added.size > 0, review: Boolean(state.built) };
+  for (const [id, yes] of Object.entries(done)) {
+    document.querySelector(`#steps a[href="#${id}"]`).classList.toggle("done", yes);
+  }
 }
 
 /** The floating summary, shown while the main Build button is off screen. */
@@ -542,6 +553,7 @@ async function followBuild(ticket, res) {
     if (res.status === 200 && data) {
       state.built = { images: data.images, folder: `${ASU_URL}/store/${data.bin_dir}` };
       showResult();
+      renderSteps();
       // Only announce a build someone actually had to wait for.
       if (waited) announce("Firmware ready");
       else setNote("Firmware ready");

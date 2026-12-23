@@ -10,17 +10,37 @@
 </head>
 <body>
   <header>
-    <h1>Flash-O-Matic</h1>
-    <p>Build OpenWrt router firmware, with every choice explained.</p>
-    <p class="hint">An unofficial community front end. Not affiliated with the OpenWrt project. Firmware is built by OpenWrt's public build server.</p>
+    <div class="hero">
+      <div>
+        <h1>Flash-O-Matic</h1>
+        <p class="tagline">Your router, your way. Build OpenWrt firmware with every choice explained.</p>
+        <p><a class="cta" href="#find">Start with your router</a></p>
+        <p class="small">An unofficial community front end. Not affiliated with the OpenWrt project. Firmware is built by OpenWrt's public build server.</p>
+      </div>
+      <svg class="art" viewBox="0 0 240 180" aria-hidden="true">
+        <g class="waves" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+          <path d="M98 52a32 32 0 0 1 44 0"/><path d="M84 36a54 54 0 0 1 72 0"/><path d="M70 20a76 76 0 0 1 100 0"/>
+        </g>
+        <path d="M58 112L42 46M182 112l16-66" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+        <rect x="30" y="106" width="180" height="52" rx="14" fill="currentColor"/>
+        <g class="leds"><circle cx="58" cy="132" r="6"/><circle cx="80" cy="132" r="6"/><circle cx="102" cy="132" r="6"/></g>
+        <rect x="138" y="127" width="48" height="10" rx="5" class="slot"/>
+      </svg>
+    </div>
   </header>
+  <nav id="steps" aria-label="Steps">
+    <a href="#find"><b>1</b> Router</a>
+    <a href="#choose"><b>2</b> Features</a>
+    <a href="#review"><b>3</b> Build</a>
+    <a href="#after"><b>4</b> Set up</a>
+  </nav>
   <main>
     <noscript>This page needs JavaScript.</noscript>
     <p id="error" role="alert" hidden></p>
     <p id="saved" class="warn" hidden></p>
 
     <section id="find">
-      <h2>1. Find your router</h2>
+      <h2><span class="num">1</span> Find your router</h2>
       <p>Look at the label under the router for the model and hardware revision (for example "v2"). The revision matters: the wrong file can leave the router unusable.</p>
       <div class="row">
         <label>OpenWrt version <select id="version"></select></label>
@@ -39,8 +59,8 @@
       <div id="device-info"></div>
     </section>
 
-    <section>
-      <h2>2. Choose what it should do</h2>
+    <section id="choose">
+      <h2><span class="num">2</span> Choose what it should do</h2>
       <p>Start with a goal, or open a topic. You can change everything, and you can also add most things later.</p>
       <div id="quiz"></div>
       <div id="presets"></div>
@@ -51,7 +71,7 @@
     </section>
 
     <section id="review">
-      <h2>3. Review and build</h2>
+      <h2><span class="num">3</span> Review and build</h2>
       <p id="count"></p>
       <h3>Your additions</h3>
       <ul id="added" class="list"></ul>
@@ -70,7 +90,7 @@
     </section>
 
     <section id="after" hidden>
-      <h2>4. After flashing</h2>
+      <h2><span class="num">4</span> After flashing</h2>
       <p>Your setup steps, based on what you picked. Open <strong>http://192.168.1.1</strong> to reach the dashboard. Save a copy now: you may be offline while setting up.</p>
       <p id="progress" class="hint"></p>
       <ul id="checklist" class="list"></ul>
