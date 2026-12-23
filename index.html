@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flash-O-Matic: build OpenWrt firmware in plain language</title>
+  <meta name="description" content="Unofficial, beginner-friendly front end for building custom OpenWrt firmware.">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Flash-O-Matic</h1>
+    <p>Build OpenWrt router firmware, with every choice explained.</p>
+    <p class="hint">An unofficial community front end. Not affiliated with the OpenWrt project. Firmware is built by OpenWrt's public build server.</p>
+  </header>
+  <main>
+    <noscript>This page needs JavaScript.</noscript>
+    <p id="error" role="alert" hidden></p>
+
+    <section>
+      <h2>1. Find your router</h2>
+      <p>Look at the label under the router for the model and hardware revision (for example "v2"). The revision matters: the wrong file can leave the router unusable.</p>
+      <div class="row">
+        <label>OpenWrt version <select id="version"></select></label>
+        <label class="grow">Router model
+          <input id="device-search" type="search" placeholder="Start typing, e.g. archer c7" autocomplete="off" disabled>
+        </label>
+      </div>
+      <ul id="device-results" class="results"></ul>
+      <div id="device-info"></div>
+    </section>
+
+    <section>
+      <h2>2. Choose what it should do</h2>
+      <p>Start with a goal, or open a topic. You can change everything, and you can also add most things later.</p>
+      <div id="presets"></div>
+      <div id="catalog"></div>
+      <h3>Looking for something else?</h3>
+      <input id="pkg-search" type="search" placeholder="Search all packages, e.g. mqtt" aria-label="Search all packages">
+      <ul id="pkg-results" class="list"></ul>
+    </section>
+
+    <section>
+      <h2>3. Review and build</h2>
+      <p id="count"></p>
+      <h3>Your additions</h3>
+      <ul id="added" class="list"></ul>
+      <details>
+        <summary>Already included for your router</summary>
+        <ul id="included" class="list"></ul>
+      </details>
+      <p id="risk" class="warn" hidden>You removed default packages. Removing the wrong one can cut off Wi-Fi or network access.</p>
+      <details>
+        <summary>Full package list (for advanced users)</summary>
+        <textarea id="package-list" rows="5" readonly aria-label="Full package list"></textarea>
+        <button id="copy" type="button">Copy</button>
+      </details>
+      <p><button id="build" type="button" class="primary" disabled>Build my firmware</button></p>
+      <div id="result" aria-live="polite"></div>
+    </section>
+
+    <section class="warn">
+      <h2>Before you flash</h2>
+      <ul>
+        <li>Read your router's page on the <a href="https://openwrt.org/toh/start">OpenWrt hardware list</a>, including how to recover it.</li>
+        <li>Back up your current settings.</li>
+        <li>Use a network cable and do not cut the power while flashing.</li>
+        <li>Flashing can void your warranty and can permanently break a router. You do it at your own risk.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
