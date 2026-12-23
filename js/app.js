@@ -1,6 +1,7 @@
 import { ASU_URL, DOWNLOADS_URL } from "./config.js";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "./catalog.js";
 import * as L from "./logic.js";
+import { checklistFor, checklistText } from "./checklist.js";
 
 const $ = (sel) => document.querySelector(sel);
 const byId = new Map(PACKAGES.map((p) => [p.id, p]));
@@ -227,6 +228,50 @@ function renderReview() {
     : "Choose your router first.";
   $("#risk").hidden = state.removed.size === 0;
   $("#package-list").value = state.targetInfo ? final.join(" ") : "";
+  renderChecklist();
+}
+
+function ticked() {
+  try {
+    const list = JSON.parse(store.get("ticks"));
+    return new Set(Array.isArray(list) ? list : []);
+  } catch {
+    return new Set();
+  }
+}
+
+const currentChecklist = () => checklistFor(L.finalPackages(basePackages(), state.added, state.removed));
+const routerName = () => state.device?.title || state.device?.id;
+
+function renderChecklist() {
+  $("#after").hidden = !state.targetInfo;
+  if (!state.targetInfo) return;
+  const done = ticked();
+  const steps = currentChecklist();
+  const count = () => {
+    $("#progress").textContent = `${steps.filter((s) => ticked().has(s.id)).length} of ${steps.length} done.`;
+  };
+  $("#checklist").replaceChildren(...steps.map((step) =>
+    el("li", {}, el("label", {},
+      el("input", {
+        type: "checkbox",
+        checked: done.has(step.id),
+        onchange: (e) => {
+          const next = ticked();
+          if (e.target.checked) next.add(step.id);
+          else next.delete(step.id);
+          store.set("ticks", JSON.stringify([...next]));
+          count();
+        },
+      }),
+      el("span", {}, el("strong", {}, step.title), el("small", {}, step.how))))));
+  count();
+}
+
+function saveChecklist() {
+  const url = URL.createObjectURL(new Blob([checklistText(routerName(), currentChecklist())], { type: "text/plain" }));
+  el("a", { href: url, download: "after-flashing.txt" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function loadVersion(version) {
@@ -276,7 +321,9 @@ function showDevice() {
   if (!state.targetInfo) return box.replaceChildren();
   const { device, targetInfo } = state;
   box.replaceChildren(
-    el("p", {}, "✓ ", el("strong", {}, device.title), ` (${device.target}), OpenWrt ${state.version}.`),
+    el("p", {}, "✓ ", el("strong", {}, routerName()), ` (${device.target}), OpenWrt ${state.version}.`),
+    el("p", {}, el("a", { href: L.wikiUrl(routerName()), target: "_blank", rel: "noopener" },
+      "Find this router on the OpenWrt wiki"), " for install and recovery instructions."),
     el("details", {},
       el("summary", {}, "Just want the standard firmware, with no changes?"),
       imageList(targetInfo.profiles[device.id].images,
@@ -487,6 +534,11 @@ async function init() {
   });
   $("#pkg-search").addEventListener("input", renderSearch);
   $("#build").addEventListener("click", () => build(false));
+  $("#save-checklist").addEventListener("click", saveChecklist);
+  $("#reset-checklist").addEventListener("click", () => {
+    store.remove("ticks");
+    renderChecklist();
+  });
   state.situation = store.get("situation") || "";
   for (const radio of document.querySelectorAll("input[name=situation]")) {
     radio.checked = radio.value === state.situation;

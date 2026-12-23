@@ -166,3 +166,8 @@ export function pickImages(images, situation) {
   if (!fits) return { main: images, other: [] };
   return { main: images.filter(fits), other: images.filter((i) => !fits(i)) };
 }
+
+/** Search of OpenWrt's table of hardware, as the official firmware selector does. */
+export function wikiUrl(title) {
+  return `https://openwrt.org/start?do=search&id=toh&q=${encodeURIComponent(title)}%20%40toh`;
+}

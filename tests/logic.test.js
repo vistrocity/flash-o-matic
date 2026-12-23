@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BUILTIN, CATEGORIES, PACKAGES, PRESETS } from "../js/catalog.js";
 import * as L from "../js/logic.js";
+import { STEPS, checklistFor, checklistText } from "../js/checklist.js";
 
 const info = {
   default_packages: ["base-files", "dnsmasq", "wpad-basic-mbedtls"],
@@ -88,4 +89,20 @@ test("images are picked for what the router runs now", () => {
   assert.equal(L.pickImages(images, "stock").main.length, 2);
   assert.equal(L.pickImages(images, "").main.length, 3);
   assert.equal(L.pickImages([{ type: "combined" }], "stock").main.length, 0);
+});
+
+test("checklist follows the chosen packages", () => {
+  const ids = checklistFor(["luci-app-sqm"]).map((s) => s.id);
+  assert.deepEqual(ids, ["password", "wifi", "time", "sqm"]);
+  assert.match(checklistText("Demo", checklistFor([])), /1\. Set a router password/);
+});
+
+test("checklist refers only to catalog packages, with unique ids", () => {
+  const known = new Set(PACKAGES.map((p) => p.id));
+  for (const step of STEPS) for (const n of step.needs || []) assert.ok(known.has(n), n);
+  assert.equal(new Set(STEPS.map((s) => s.id)).size, STEPS.length);
+});
+
+test("wiki link encodes the router name", () => {
+  assert.ok(L.wikiUrl("A & B").includes("q=A%20%26%20B%20%40toh"));
 });

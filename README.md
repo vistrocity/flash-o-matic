@@ -18,6 +18,9 @@ It is a static site with no build step and no backend of its own:
   come back.
 - Asks what your router runs now, then shows the matching file and install steps.
 
+- Links to your router on the OpenWrt wiki, and lists setup steps for what you
+  picked (`js/checklist.js`), which you can tick off or save.
+
 ## Run locally
 
 ```sh

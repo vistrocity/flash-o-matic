@@ -59,3 +59,6 @@ pre { overflow: auto; max-height: 20rem; font-size: .75rem; }
 .list button { flex-shrink: 0; white-space: nowrap; }
 fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; }
 fieldset label { display: inline-block; margin-right: 1.25rem; }
+#checklist label { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+#checklist input { margin-top: .35rem; }
+#checklist input:checked + span strong { text-decoration: line-through; }
