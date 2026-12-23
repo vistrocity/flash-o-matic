@@ -9,10 +9,21 @@
 </p>
 
 <h3 align="center"><a href="https://vistrocity.github.io/flash-o-matic/">▶ Open Flash-O-Matic</a></h3>
+<p align="center"><sub>Ctrl+click (⌘+click on a Mac) to open it in a new tab.</sub></p>
+
+## About
+
+OpenWrt can give a router features its maker never offered, such as ad blocking
+for the whole home, a VPN, or smoother video calls. Choosing what to install is
+the hard part: the package names mean little to a newcomer.
+
+Flash-O-Matic explains each choice in everyday language, suggests packages from
+a few simple questions, and builds the firmware using OpenWrt's own build
+server. It is meant for people trying OpenWrt for the first time, and for anyone
+who wants a quicker way to put together a build.
 
 A friendly, **unofficial** front end for building custom
-[OpenWrt](https://openwrt.org) router firmware. Pick your router, say what you
-want it to do, and every choice is explained in plain words.
+[OpenWrt](https://openwrt.org) router firmware.
 
 > [!WARNING]
 > Flashing firmware can permanently break a router. Read your router's OpenWrt
